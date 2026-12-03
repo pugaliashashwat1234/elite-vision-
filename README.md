@@ -1,5 +1,7 @@
 # Elite The Vision · Interactive Office Explorer
 
+**Live:** https://elite-vision-livid.vercel.app  ·  QR codes for print are in `qr/` (make new ones with `node tools/make-qr.mjs <link>`).
+
 A single-link sales explorer for Elite The Vision (G+17, Jagatpur, Ahmedabad):
 tower → floor plan → office details → 3D fit-out, ending in a WhatsApp enquiry.
 
