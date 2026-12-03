@@ -1,0 +1,96 @@
+import '@fontsource/jost/300.css';
+import '@fontsource/jost/400.css';
+import '@fontsource/manrope/400.css';
+import '@fontsource/manrope/500.css';
+import '@fontsource/manrope/600.css';
+import './styles.css';
+
+import { loadData, floorName } from './data';
+import { createTower, TowerView } from './tower/tower';
+import { createFloorView } from './floor/floorview';
+import { createView3D } from './office3d/view3d';
+import { Route, go, href, onRoute, parse } from './router';
+import { reducedMotion, toast, topBar } from './ui';
+
+const app = document.getElementById('app')!;
+const TITLE = 'Elite The Vision · Offices & Showrooms, Jagatpur';
+
+async function boot() {
+  const data = await loadData();
+  app.appendChild(topBar());
+
+  const views = document.createElement('main');
+  views.className = 'views';
+  app.appendChild(views);
+
+  const tower: TowerView = createTower(data.floors, (floor) => openFloor(floor));
+  views.appendChild(tower.el);
+  tower.layout();
+  document.fonts?.ready.then(() => tower.layout());
+
+  const floorView = createFloorView({
+    ...data,
+    onTower: () => go({ view: 'tower' }),
+    onExplore: (o) => go({ view: 'office', id: o.id, mode: '3d' }),
+    onState: (floor, id) => {
+      if (current.view === 'office' && current.mode === '3d') return; // the 3D view owns the URL
+      const h = id ? href({ view: 'office', id, mode: 'details' }) : href({ view: 'floor', floor });
+      if (location.hash !== h) history.replaceState(null, '', h);
+      document.title = `${id ? `Office ${id}` : floorName(floor)} · Elite The Vision`;
+      current = id ? { view: 'office', id, mode: 'details' } : { view: 'floor', floor };
+    },
+  });
+  views.appendChild(floorView.el);
+  const view3d = createView3D((o) => go({ view: 'office', id: o.id, mode: 'details' }));
+
+  let current: Route = { view: 'tower' };
+
+  async function openFloor(floor: number) {
+    await tower.zoomInto(floor);
+    go({ view: 'floor', floor });
+  }
+
+  function showTower(animate: boolean) {
+    if (!floorView.el.hidden) {
+      const fe = floorView.el;
+      if (reducedMotion()) fe.hidden = true;
+      else fe.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' }).finished.then(() => { fe.hidden = true; });
+    }
+    tower.el.hidden = false;
+    tower.layout();
+    if (animate) tower.reveal();
+    document.title = TITLE;
+  }
+
+  function show(r: Route) {
+    const prev = current;
+    current = r;
+    if (!(r.view === 'office' && r.mode === '3d')) view3d.close();
+    if (r.view === 'tower') return showTower(prev.view !== 'tower');
+
+    let floor: number;
+    let officeId: string | null = null;
+    if (r.view === 'floor') floor = r.floor;
+    else {
+      const off = data.offices.find((x) => x.id === r.id);
+      if (!off) { toast(`Office ${r.id} was not found.`); return go({ view: 'tower' }); }
+      floor = off.floor;
+      officeId = off.id;
+    }
+    const fromTower = !tower.el.hidden;
+    tower.el.hidden = true;
+    floorView.el.getAnimations().forEach((a) => a.cancel());
+    floorView.show(floor, officeId, fromTower ? 'tower' : 'floor');
+    if (r.view === 'office' && r.mode === '3d') {
+      const off = data.offices.find((x) => x.id === r.id)!;
+      document.title = `Office ${off.id} in 3D · Elite The Vision`;
+      view3d.open(off);
+    }
+  }
+
+  onRoute(show);
+  show(parse(location.hash));
+  document.documentElement.classList.add('ready');
+}
+
+boot();

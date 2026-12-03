@@ -1,0 +1,9 @@
+node_modules
+dist
+work
+review
+source/brochure.pdf
+source/reference-reel.mp4
+.vercel
+.DS_Store
+*.log
