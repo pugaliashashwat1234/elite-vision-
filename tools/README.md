@@ -30,3 +30,25 @@ The hero is brochure page 5 (`img-003.jpg`, 2400 × 2400, front elevation).
   parapet and pergola band under the roof canopy (y 228–355).
 * The podium slabs, read from the shop-sign fascias, are at y = 1582 (3rd), 1690 (2nd), 1798 (1st), 1920 (G),
   and the pavement is at y ≈ 2058.
+
+## Blender renders (furnished floors, walk-throughs, floor views)
+
+Everything is built from the real plan data, so the offices in the renders line up with the tappable outlines.
+Blender runs as a Python module (`pip install bpy==5.3.0 shapely mapbox_earcut numpy` in a Python 3.13 venv).
+
+| Script | What it does |
+|---|---|
+| `blender/export-layouts.ts` | `npx tsx tools/blender/export-layouts.ts` → `work/blender/scene.json`: plan geometry plus every piece of furniture the layout engine places, in plan feet. |
+| `blender/kit.py` | Materials (walnut, oak, travertine, marble-look tiles, leather, bouclé…) and furniture builders. |
+| `blender/scene.py` | Builds one floor: slab, office floors, walls cut to height, glazing with mullions, glass cabins, lifts, stairs, furniture; optional ceiling with cove lighting for eye-level shots. |
+| `blender/render_floor.py` | The dollhouse view of a floor type, `wide` (laptops) and `tall` (phones), plus each office's outline in image pixels. |
+| `blender/render_interior.py` | Eye-level shots of each office (entrance, director's cabin, workspace, meeting room). Windows render see-through so the site can show any floor's view behind them. |
+| `blender/render_views.py` | A 360° panorama at each floor's eye height over an illustrative setting (artist's impression, not a photo). |
+| `blender/render-all.sh` | Runs all of the above in order (about 3–4 hours on 4 CPU cores). |
+| `blender/publish.py` | `floors` / `interiors` / `views`: compresses the output into `public/img/…` and writes `public/data/floor-renders.json` and `interiors.json`. |
+
+Floor heights used for the views (read off the front elevation): G 5.6 m, 1st 4.9 m, 2nd and 3rd 4.35 m, offices 3.8 m floor to floor.
+Eye height on floor *n* ≥ 4 is about 19.2 + 3.8 × (n − 4) + 1.45 m. Replace these if the architect's section drawing gives exact levels.
+
+To use real photographs for the views instead: save a 2:1 360° photo for each floor as `public/img/views/floor-N.jpg`
+(centre of the image looking along the plan's +x direction, i.e. to the right of the brochure plan with the road at the bottom).

@@ -3,6 +3,15 @@ import { icon, reducedMotion } from '../ui';
 
 const ITEMS: [string, string][] = [
   ['front', 'Front elevation on the 30 m road'],
+  ['across-lake', 'The tower at dusk'],
+  ['lobby', 'Entrance lobby'],
+  ['lift-lobby', 'Lift lobby'],
+  ['director-cabin', "Director's cabin with a view"],
+  ['office-interior', 'A furnished office (indicative fit-out)'],
+  ['corridor', 'Office floor corridor'],
+  ['lake-view', 'Looking out from an upper floor'],
+  ['context', 'Elite The Vision in its neighbourhood'],
+  ['aerial', 'Aerial view'],
   ['podium-front', 'Tower above the glass retail podium'],
   ['low-angle', 'Glazed façade and podium terraces'],
   ['approach', 'From the approach road'],

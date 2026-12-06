@@ -30,6 +30,7 @@ export function panZoom(view: HTMLElement, content: HTMLElement): PanZoom {
     clamp();
     content.style.transition = animate ? 'transform .45s cubic-bezier(.2,.7,.2,1)' : 'none';
     content.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    content.style.setProperty("--pz-s", String(s));
     view.classList.toggle('zoomed', s > 1.01);
   }
   function zoomAt(f: number, x: number, y: number, animate = false) {

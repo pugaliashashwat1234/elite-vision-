@@ -5,8 +5,9 @@ import {
 } from '../data';
 import { icon, reducedMotion, toast } from '../ui';
 import { frame, planSvgInner } from './plan-svg';
-import { detailsHtml, shareOffice } from './details';
+import { detailsHtml, fillTour, shareOffice } from './details';
 import { panZoom, PanZoom } from './panzoom';
+import { furnishedLayer, FloorRenders, loadRenders, Orient } from './furnished';
 
 export interface FloorView {
   el: HTMLElement;
@@ -21,6 +22,7 @@ interface Opts {
   plans: PlanSet;
   onTower(): void;
   onExplore(o: Office): void;
+  onTour(o: Office, shot: number): void;
   onState(floor: number, officeId: string | null): void; // keeps the URL in sync
 }
 
@@ -69,11 +71,15 @@ export function createFloorView(o: Opts): FloorView {
     <div class="fl-canvas" aria-label="Floor plan">
       <div class="fl-pz"><div class="fl-layers"></div></div>
     </div>
+    <div class="fl-mode glass" role="group" aria-label="View">
+      <button data-mode="3d" class="on">Furnished 3D</button><button data-mode="plan">Plan</button>
+    </div>
     <div class="fl-zoom glass" aria-label="Zoom">
       <button data-z="in" aria-label="Zoom in">+</button>
       <button data-z="out" aria-label="Zoom out">−</button>
       <button data-z="fit" aria-label="Fit plan">⤢</button>
     </div>
+    <p class="fl-note">Furniture layouts are indicative · tap an office for details</p>
     <div class="fl-tip" role="tooltip"></div>
     <div class="fl-select glass" aria-live="polite"></div>`;
 
@@ -96,13 +102,31 @@ export function createFloorView(o: Opts): FloorView {
   let floor = -1;
   let selected: Office | null = null;
   let layer: HTMLDivElement | null = null;
+  let mode: '3d' | 'plan' = '3d';
+  let renders: FloorRenders | null = null;
+  let layerOrient: Orient | null = null;   // set when the current layer is a furnished render
+
+  const planName = (f: number) => Object.entries(o.plans.plans).find(([, p]) => p === o.plans.byFloor.get(f))?.[0];
+  const orient = (): Orient => (canvas.clientWidth >= canvas.clientHeight * 0.95 ? 'wide' : 'tall');
+  const furnishedFor = (f: number) => {
+    if (mode !== '3d' || !renders || f in PODIUM_IMG) return null;
+    const name = planName(f);
+    return name && renders.plans[name] ? { name, set: renders.plans[name] } : null;
+  };
+  loadRenders().then((r) => {
+    renders = r;
+    el.classList.toggle('has-3d', !!r);
+    if (r && floor >= 0 && !el.hidden && furnishedFor(floor)) swapLayer(false);
+  });
 
   // ---------- sizing: fit the plan (or podium image) into the canvas ----------
   function fit() {
     el.style.setProperty('--sheet-h', `${el.querySelector<HTMLElement>('.fl-panel')!.offsetHeight}px`);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const isPodium = floor in PODIUM_IMG;
-    const ratio = isPodium ? 1960 / 3600 : fr.w / fr.h; // podium images are rotated 3600 x 1960
+    const fset = layerOrient ? furnishedFor(floor) : null;
+    const fv = fset ? fset.set[layerOrient!] : null;
+    const ratio = fv ? fv.w / fv.h : isPodium ? 1960 / 3600 : fr.w / fr.h; // podium images are rotated 3600 x 1960
     let cw = w, ch = w / ratio;
     if (ch > h) { ch = h; cw = h * ratio; }
     pzEl.style.width = `${cw}px`;
@@ -115,7 +139,14 @@ export function createFloorView(o: Opts): FloorView {
   function renderLayer(f: number) {
     const div = document.createElement('div');
     div.className = 'fl-layer';
-    if (f in PODIUM_IMG) {
+    const fs = furnishedFor(f);
+    layerOrient = null;
+    if (fs) {
+      const or = orient();
+      layerOrient = or;
+      div.classList.add('fl-furnished');
+      div.innerHTML = furnishedLayer(fs.name, or, fs.set[or], o.offices.filter((x) => x.floor === f), floorName(f));
+    } else if (f in PODIUM_IMG) {
       const n = PODIUM_IMG[f];
       div.innerHTML = `
         <picture class="fl-podium-img">
@@ -177,12 +208,31 @@ export function createFloorView(o: Opts): FloorView {
         <p class="fl-mini-h">Offices on this floor · approx. sizes</p><ul class="fl-olist">${rows}</ul>`;
     }
     el.classList.toggle('is-podium', f.floor in PODIUM_IMG);
+    el.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  }
+
+  /** Re-draw the current floor (view mode or orientation changed). */
+  function swapLayer(animate = true) {
+    const next = renderLayer(floor);
+    const old = layer;
+    layers.appendChild(next);
+    layer = next;
+    fit();
+    if (selected) layer.querySelector(`[data-office="${selected.id}"]`)?.classList.add('sel');
+    if (selected) layer.querySelector(`[data-pin="${selected.id}"]`)?.classList.add('sel');
+    if (old) {
+      if (!animate || reducedMotion()) old.remove();
+      else {
+        old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => old.remove());
+        next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420 });
+      }
+    }
   }
 
   // ---------- selection ----------
   function select(off: Office | null, opts: { focus?: boolean; expand?: boolean } = {}) {
     selected = off;
-    layer?.querySelectorAll('.pl-office.sel').forEach((n) => n.classList.remove('sel'));
+    layer?.querySelectorAll('.pl-office.sel, .fr-pin.sel').forEach((n) => n.classList.remove('sel'));
     if (!off) {
       extra.querySelectorAll('.fl-orow.on').forEach((r) => r.classList.remove('on'));
       sel.classList.remove('show', 'expanded');
@@ -190,8 +240,11 @@ export function createFloorView(o: Opts): FloorView {
       return;
     }
     layer?.querySelector(`[data-office="${off.id}"]`)?.classList.add('sel');
+    layer?.querySelector(`[data-pin="${off.id}"]`)?.classList.add('sel');
     sel.classList.add('dt');
     sel.innerHTML = detailsHtml(off);
+    sel.classList.remove('has-tour');
+    void fillTour(sel, off);
     prefetch3d();
     sel.classList.toggle('expanded', !!opts.expand);
     sel.scrollTop = 0;
@@ -264,8 +317,18 @@ export function createFloorView(o: Opts): FloorView {
             { duration: 520, delay: 80, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
         }
       } else if (from === 'tower' && !reducedMotion()) {
-        next.animate([{ opacity: 0, transform: 'scale(1.12)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-          { duration: 700, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        if (layerOrient) {
+          // the floor slab slides out of the tower and tilts open into the furnished view
+          next.animate([
+            { opacity: 0, transform: 'perspective(1400px) translateY(-26%) rotateX(82deg) scale(.5)', filter: 'brightness(2.4) blur(2px)' },
+            { opacity: 1, offset: 0.14, transform: 'perspective(1400px) translateY(-22%) rotateX(78deg) scale(.56)', filter: 'brightness(2) blur(1px)' },
+            { opacity: 1, offset: 0.55, transform: 'perspective(1400px) translateY(-7%) rotateX(38deg) scale(.84)', filter: 'brightness(1.25) blur(0)' },
+            { opacity: 1, transform: 'none', filter: 'none' }],
+          { duration: 1800, easing: 'cubic-bezier(.35,.55,.25,1)' });
+        } else {
+          next.animate([{ opacity: 0, transform: 'scale(1.12)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+            { duration: 700, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        }
       }
     }
     const target = officeId ? o.offices.find((x) => x.id === officeId && x.floor === f) ?? null
@@ -288,6 +351,7 @@ export function createFloorView(o: Opts): FloorView {
     const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'close') { if (sel.classList.contains('expanded') && mobile()) sel.classList.remove('expanded'); else select(null); }
     else if (act === '3d') o.onExplore(selected);
+    else if (act === 'tour') o.onTour(selected, Number(t.closest<HTMLElement>('[data-act]')!.dataset.i ?? 0));
     else if (act === 'share') shareOffice(selected, toast);
     else if (act === 'expand') { sel.classList.toggle('expanded'); sel.scrollTop = 0; }
     else if (!act && t.closest('.dt-head') && mobile()) sel.classList.toggle('expanded');
@@ -346,7 +410,19 @@ export function createFloorView(o: Opts): FloorView {
     if (e.key === 'ArrowDown' && floor > 0) { e.preventDefault(); show(floor - 1); }
     if (e.key === 'Escape') select(null);
   });
-  window.addEventListener('resize', () => { if (!el.hidden) fit(); });
+  window.addEventListener('resize', () => {
+    if (el.hidden) return;
+    if (layerOrient && orient() !== layerOrient) swapLayer(false);
+    else fit();
+  });
+  el.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const m = b.dataset.mode as '3d' | 'plan';
+      if (m === mode) return;
+      mode = m;
+      el.querySelectorAll<HTMLElement>('[data-mode]').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
+      swapLayer();
+    }));
 
   return { el, show, current: () => floor };
 }

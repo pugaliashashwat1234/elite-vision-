@@ -32,8 +32,9 @@ async function boot() {
     ...data,
     onTower: () => go({ view: 'tower' }),
     onExplore: (o) => go({ view: 'office', id: o.id, mode: '3d' }),
+    onTour: (o, i) => { tourShot = i; go({ view: 'office', id: o.id, mode: 'tour' }); },
     onState: (floor, id) => {
-      if (current.view === 'office' && current.mode === '3d') return; // the 3D view owns the URL
+      if (current.view === 'office' && current.mode !== 'details') return; // the 3D view / walk-through owns the URL
       const h = id ? href({ view: 'office', id, mode: 'details' }) : href({ view: 'floor', floor });
       if (location.hash !== h) history.replaceState(null, '', h);
       document.title = `${id ? `Office ${id}` : floorName(floor)} · Elite The Vision`;
@@ -44,6 +45,22 @@ async function boot() {
   const view3d = createView3D((o) => go({ view: 'office', id: o.id, mode: 'details' }));
 
   let current: Route = { view: 'tower' };
+  let tourShot = 0;
+  let tourOpen = false;
+
+  async function openTourFor(id: string) {
+    const off = data.offices.find((x) => x.id === id)!;
+    const [{ openTour }, { loadInteriors, shotsFor }] = await Promise.all([import('./tour/tour'), import('./tour/data')]);
+    const I = await loadInteriors();
+    if (!(current.view === 'office' && current.mode === 'tour' && current.id === id)) return;
+    if (!I || !shotsFor(I, off).length) { toast('Interior views for this office are coming soon.'); return go({ view: 'office', id, mode: 'details' }); }
+    tourOpen = true;
+    document.title = `Inside office ${off.id} · Elite The Vision`;
+    openTour(I, off, data.offices, tourShot,
+      (o) => { tourOpen = false; history.replaceState(null, '', href({ view: 'office', id: o.id, mode: 'details' })); show({ view: 'office', id: o.id, mode: 'details' }); },
+      (o) => { history.replaceState(null, '', href({ view: 'office', id: o.id, mode: 'tour' })); current = { view: 'office', id: o.id, mode: 'tour' }; });
+    tourShot = 0;
+  }
 
   async function openFloor(floor: number) {
     await tower.zoomInto(floor);
@@ -66,6 +83,7 @@ async function boot() {
     const prev = current;
     current = r;
     if (!(r.view === 'office' && r.mode === '3d')) view3d.close();
+    if (tourOpen && !(r.view === 'office' && r.mode === 'tour')) { tourOpen = false; import('./tour/tour').then((m) => m.closeTour()); }
     if (r.view === 'tower') return showTower(prev.view !== 'tower');
 
     let floor: number;
@@ -86,6 +104,7 @@ async function boot() {
       document.title = `Office ${off.id} in 3D · Elite The Vision`;
       view3d.open(off);
     }
+    if (r.view === 'office' && r.mode === 'tour' && !(tourOpen && prev.view === 'office' && prev.mode === 'tour')) void openTourFor(r.id);
   }
 
   onRoute(show);

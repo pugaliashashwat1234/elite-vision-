@@ -45,6 +45,16 @@ export const GALLERY = [
   ['foyer', `${SRC}/img-008.jpg`, { left: 820, top: 0, width: 1580, height: 1697 }],
   ['views', `${SRC}/img-007.jpg`, { left: 640, top: 0, width: 1760, height: 1697 }],
   ['parking', `${SRC}/img-006.jpg`, { left: 0, top: 0, width: 1620, height: 1697 }],
+  // second set of renders from the developer (Dec 2026)
+  ['lobby', 'source/renders2/lobby.jpeg', null],
+  ['lift-lobby', 'source/renders2/lift-lobby.jpeg', null],
+  ['corridor', 'source/renders2/corridor.jpeg', null],
+  ['office-interior', 'source/renders2/office-interior.jpeg', null],
+  ['director-cabin', 'source/renders2/director-cabin.jpeg', null],
+  ['lake-view', 'source/renders2/lake-view.jpeg', null],
+  ['across-lake', 'source/renders2/across-lake.jpeg', null],
+  ['context', 'source/renders2/context.jpeg', null],
+  ['aerial', 'source/renders2/aerial.jpeg', null],
 ];
 for (const [name, file, crop] of GALLERY) {
   let img = sharp(file);

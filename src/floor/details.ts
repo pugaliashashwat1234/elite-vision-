@@ -24,6 +24,7 @@ const ico = {
   share: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 8.5 12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.4 4-2 1.3a10.5 10.5 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
   cube: '<svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9M12 12 4 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="m7 14 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
 };
 
@@ -62,6 +63,7 @@ export function detailsHtml(o: Office) {
     <p class="dt-peek">${fmt(o.sqft)} sq ft · ${o.dims}</p>
   </header>
   <div class="dt-body">
+    <section class="dt-tour" data-tour="${o.id}" hidden></section>
     <dl class="dt-facts">
       <div><dt>${ico.area}Approx. area</dt><dd>${fmt(o.sqft)} <span>sq ft</span><small>${fmt(sqm(o.sqft))} sq m</small></dd></div>
       <div><dt>${ico.area}Size</dt><dd class="dt-dims">${o.dims}</dd></div>
@@ -86,6 +88,7 @@ export function detailsHtml(o: Office) {
     <p class="dt-small dt-note">Approx. area is width × depth from the brochure plan; refer to the RERA carpet area in your agreement. Offices are handed over as per specifications.</p>
   </div>
   <footer class="dt-actions">
+    <button class="btn-gold dt-walk" data-act="tour" data-i="0" hidden>${ico.eye}<span>Walk through the office</span></button>
     <button class="btn-gold dt-3d" data-act="3d">${ico.cube}<span>Explore in 3D</span></button>
     <div class="dt-row">
       <a class="dt-btn" data-act="wa" target="_blank" rel="noopener" href="${waLink(officeEnquiry(o))}">${icon.whatsapp}<span>WhatsApp</span></a>
@@ -109,4 +112,23 @@ export async function shareOffice(o: Office, toast: (m: string) => void) {
   } catch {
     window.prompt('Copy this link:', url);
   }
+}
+
+/** Fills the "Inside this office" strip once the interior index has loaded. */
+export async function fillTour(root: HTMLElement, o: Office) {
+  const { loadInteriors, shotsFor, eyeHeight } = await import('../tour/data');
+  const I = await loadInteriors();
+  const sec = root.querySelector<HTMLElement>(`.dt-tour[data-tour="${o.id}"]`);
+  if (!I || !sec) return;
+  const shots = shotsFor(I, o);
+  if (!shots.length) return;
+  sec.innerHTML = `
+    <button class="dt-hero" data-act="tour" data-i="0" aria-label="Walk through office ${o.id}">
+      <img src="/img/interiors/${shots[0].img}-t.webp" alt="" />
+      <span class="dt-hero-tag">${ico.eye}Walk through · view from ${ordinal(o.floor)} floor (~${eyeHeight(o.floor)} m)</span>
+    </button>
+    <div class="dt-thumbs">${shots.map((s, i) => `<button data-act="tour" data-i="${i}"><img src="/img/interiors/${s.img}-t.webp" alt="" loading="lazy" /><span>${s.label}</span></button>`).join('')}</div>`;
+  sec.hidden = false;
+  root.querySelector<HTMLElement>('.dt-walk')?.removeAttribute('hidden');
+  root.classList.add('has-tour');
 }

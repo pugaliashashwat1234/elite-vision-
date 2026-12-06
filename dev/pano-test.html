@@ -1,0 +1,16 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<canvas id="c" width="640" height="360"></canvas>
+<script type="module">
+import * as THREE from 'three';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') });
+r.outputColorSpace = THREE.SRGBColorSpace;
+const s = new THREE.Scene();
+const t = await new THREE.TextureLoader().loadAsync('/img/views/test-markers.jpg');
+t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+s.background = t;
+const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 10);
+const yaw = Number(new URLSearchParams(location.search).get('yaw') || 0) * Math.PI / 180;
+cam.lookAt(Math.cos(yaw), 0, -Math.sin(yaw));
+r.render(s, cam);
+window.done = true;
+</script></body></html>

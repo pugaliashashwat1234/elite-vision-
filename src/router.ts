@@ -1,9 +1,9 @@
-// Deep links: #floor-9, #office-905, #office-905-3d. Anything else is the tower.
+// Deep links: #floor-9, #office-905, #office-905-3d, #office-905-tour. Anything else is the tower.
 
 export type Route =
   | { view: 'tower' }
   | { view: 'floor'; floor: number }
-  | { view: 'office'; id: string; mode: 'details' | '3d' };
+  | { view: 'office'; id: string; mode: 'details' | '3d' | 'tour' };
 
 export function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, '').toLowerCase();
@@ -12,14 +12,14 @@ export function parse(hash: string): Route {
     const floor = m[1] === 'g' ? 0 : parseInt(m[1], 10);
     if (floor >= 0 && floor <= 17) return { view: 'floor', floor };
   }
-  m = h.match(/^office-(\d{3,4})(-3d)?$/);
-  if (m) return { view: 'office', id: m[1], mode: m[2] ? '3d' : 'details' };
+  m = h.match(/^office-(\d{3,4})(-3d|-tour)?$/);
+  if (m) return { view: 'office', id: m[1], mode: m[2] === '-3d' ? '3d' : m[2] === '-tour' ? 'tour' : 'details' };
   return { view: 'tower' };
 }
 
 export function href(r: Route): string {
   if (r.view === 'floor') return `#floor-${r.floor === 0 ? 'g' : r.floor}`;
-  if (r.view === 'office') return `#office-${r.id}${r.mode === '3d' ? '-3d' : ''}`;
+  if (r.view === 'office') return `#office-${r.id}${r.mode === '3d' ? '-3d' : r.mode === 'tour' ? '-tour' : ''}`;
   return '#';
 }
 

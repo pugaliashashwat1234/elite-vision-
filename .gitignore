@@ -7,3 +7,4 @@ source/reference-reel.mp4
 .vercel
 .DS_Store
 *.log
+__pycache__/
