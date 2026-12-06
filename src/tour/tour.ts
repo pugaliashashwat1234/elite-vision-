@@ -14,7 +14,7 @@ export const closeTour = () => open?.close(true);
 
 export function openTour(I: Interiors, start: Office, all: Office[], shotIndex = 0, onClose?: (o: Office) => void, onFloor?: (o: Office) => void) {
   open?.close(true);
-  document.querySelectorAll('.tour:not(.closing)').forEach((n) => n.remove()); // never leave a stale overlay behind
+  document.querySelectorAll('.tour').forEach((n) => n.remove()); // switching offices: replace the overlay at once
   const shots = shotsFor(I, start);
   if (!shots.length) return;
   const siblings = sameLayout(I, start, all);
@@ -171,8 +171,8 @@ export function openTour(I: Interiors, start: Office, all: Office[], shotIndex =
     el.classList.add('closing');
     if (!document.querySelector('.tour:not(.closing)')) document.body.classList.remove('tour-open');
     const done = () => { el.remove(); renderer.dispose(); texCache.forEach((p) => p.then((t) => t.dispose()).catch(() => 0)); };
-    if (reducedMotion()) done();
-    else el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 }).finished.then(done);
+    if (reducedMotion() || fromRoute) done();
+    else { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }); setTimeout(done, 280); }
     open = null;
     if (!fromRoute) onClose?.(office);
   }
