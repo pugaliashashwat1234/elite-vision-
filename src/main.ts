@@ -104,7 +104,7 @@ async function boot() {
       document.title = `Office ${off.id} in 3D · Elite The Vision`;
       view3d.open(off);
     }
-    if (r.view === 'office' && r.mode === 'tour' && !(tourOpen && prev.view === 'office' && prev.mode === 'tour')) void openTourFor(r.id);
+    if (r.view === 'office' && r.mode === 'tour' && !(tourOpen && prev.view === 'office' && prev.mode === 'tour' && prev.id === r.id)) void openTourFor(r.id);
   }
 
   onRoute(show);

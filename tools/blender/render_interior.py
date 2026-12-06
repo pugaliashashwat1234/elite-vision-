@@ -125,37 +125,69 @@ for o in P['offices']:
         continue
     Wd, Dd = o['W'], o['D']
     shots = []
+    def openness(eye, target):
+        """Mean free distance (m) of a fan of level rays towards the target; walls close to the lens score low."""
+        dg = bpy.context.evaluated_depsgraph_get()
+        d = (target - eye); yaw = math.atan2(d.y, d.x)
+        dists = []
+        for off in (-24, -12, 0, 12, 24):
+            a = yaw + math.radians(off)
+            hit, loc, *_ = sc.ray_cast(dg, eye, Vector((math.cos(a), math.sin(a), 0)), distance=14)
+            dists.append((loc - eye).length if hit else 14)
+        return dists[2], sum(dists) / len(dists)
+
+    def best(cands, target, avoid_rooms=True, margin=1.4, need=3.2):
+        """Highest-scoring candidate spot with a clear view; target(u, v) gives the look-at point."""
+        top = None
+        for u, v in cands:
+            if not valid(o, u, v) or blocked(o, u, v, margin):
+                continue
+            if avoid_rooms and inside_zone(o, u, v, ('cabin', 'meeting', 'conference', 'washroom', 'pantry')):
+                continue
+            eye = to_world(o, u, v) + Vector((0, 0, 1.45))
+            tg = target(u, v)
+            centre, mean = openness(eye, tg)
+            if centre < need or mean < need * 0.6:
+                continue
+            score = mean + 0.5 * centre
+            if not top or score > top[0]:
+                top = (score, (u, v), tg)
+        return top
+
     # 1. entrance: from near the door / back wall, looking across the office to the windows
-    back = [(Wd / 2 + du, Dd - dv) for dv in (2.2, 3.0, 4.0, 5.0, 6.5) for du in (0, -2, 2, -4, 4, -6, 6) if 1.2 < Wd / 2 + du < Wd - 1.2]
-    p = pick(o, back)
-    if p:
-        shots.append(shoot(o, 'entrance', 'Entrance view', to_world(o, *p), to_world(o, Wd / 2, 0) + Vector((0, 0, 1.4))))
+    back = [(Wd / 2 + du, Dd - dv) for dv in (2.2, 3.0, 4.0, 5.0, 6.5, 8.0) for du in (0, -2, 2, -4, 4, -6, 6) if 1.2 < Wd / 2 + du < Wd - 1.2]
+    b = best(back, lambda u, v: to_world(o, Wd / 2, 0) + Vector((0, 0, 1.4)), need=3.2)
+    if b:
+        shots.append(shoot(o, 'entrance', 'Entrance view', to_world(o, *b[1]), b[2]))
     # 2. director's cabin: from the cabin's back corner towards the desk and window
     cabins = [z for z in o['canon']['zones'] if z['kind'] == 'cabin']
     if cabins:
         r = cabins[0]['rect']
-        cands = [(x, r['z1'] - dz) for dz in (1.0, 1.4, 1.8) for x in (r['x0'] + 1.0, r['x1'] - 1.0, (r['x0'] + r['x1']) / 2)]
-        q = pick(o, cands, avoid_rooms=False, margin=0.6)
-        if q:
-            tu = r['x1'] - 1.5 if q[0] < (r['x0'] + r['x1']) / 2 else r['x0'] + 1.5
-            shots.append(shoot(o, 'cabin', "Director's cabin", to_world(o, *q), to_world(o, (tu + (r['x0'] + r['x1']) / 2) / 2, 0.5) + Vector((0, 0, 1.2)), lens=15))
+        cx = (r['x0'] + r['x1']) / 2
+        cands = [(x, r['z1'] - dz) for dz in (1.0, 1.4, 1.8, 2.4) for x in (r['x0'] + 1.0, r['x1'] - 1.0, cx)]
+        tgt = lambda u, v: to_world(o, ((r['x1'] - 1.5 if u < cx else r['x0'] + 1.5) + cx) / 2, 0.5) + Vector((0, 0, 1.2))
+        b = best(cands, tgt, avoid_rooms=False, margin=0.6, need=2.2)
+        if b:
+            shots.append(shoot(o, 'cabin', "Director's cabin", to_world(o, *b[1]), b[2], lens=15))
     # 3. workspace: from near the windows looking back into the office
     ws = [z for z in o['canon']['zones'] if z['kind'] == 'workspace']
     if ws:
         r = ws[0]['rect']
-        cands = [(u, v) for v in (r['z0'] + 1.2, r['z0'] + 2.0, 1.5, 2.5) for u in (r['x0'] + 1.2, r['x1'] - 1.2, (r['x0'] + r['x1']) / 2)]
-        q = pick(o, cands)
-        if q:
-            tu = r['x1'] if q[0] < (r['x0'] + r['x1']) / 2 else r['x0']
-            shots.append(shoot(o, 'workspace', 'Workspace', to_world(o, *q), to_world(o, (tu + Wd / 2) / 2, Dd) + Vector((0, 0, 1.3))))
+        cx = (r['x0'] + r['x1']) / 2
+        cands = [(u, v) for v in (r['z0'] + 1.2, r['z0'] + 2.0, r['z0'] + 3.0, 1.5, 2.5) for u in (r['x0'] + 1.2, r['x1'] - 1.2, cx)]
+        tgt = lambda u, v: to_world(o, ((r['x1'] if u < cx else r['x0']) + Wd / 2) / 2, Dd) + Vector((0, 0, 1.3))
+        b = best(cands, tgt, need=3.2)
+        if b:
+            shots.append(shoot(o, 'workspace', 'Workspace', to_world(o, *b[1]), b[2]))
     # 4. conference / meeting room for larger offices
     rooms = [z for z in o['canon']['zones'] if z['kind'] in ('conference', 'meeting')]
     if rooms and o['sqft'] > 900:
         r = rooms[0]['rect']
-        cands = [(x, r['z1'] - 0.9) for x in (r['x0'] + 0.9, r['x1'] - 0.9)]
-        q = pick(o, cands, avoid_rooms=False, margin=0.5)
-        if q:
-            shots.append(shoot(o, 'meeting', rooms[0]['label'], to_world(o, *q), to_world(o, (r['x0'] + r['x1']) / 2, (r['z0'] + r['z1']) / 2 - 1) + Vector((0, 0, 0.9)), lens=16))
+        cands = [(x, r['z1'] - dz) for dz in (0.9, 1.3) for x in (r['x0'] + 0.9, r['x1'] - 0.9)]
+        tgt = lambda u, v: to_world(o, (r['x0'] + r['x1']) / 2, (r['z0'] + r['z1']) / 2 - 1) + Vector((0, 0, 0.9))
+        b = best(cands, tgt, avoid_rooms=False, margin=0.5, need=2.0)
+        if b:
+            shots.append(shoot(o, 'meeting', rooms[0]['label'], to_world(o, *b[1]), b[2], lens=16))
     meta[o['id']] = shots
     json.dump(meta, open(meta_path, 'w'), indent=1)
     print('office', o['id'], [s['name'] for s in shots], flush=True)
