@@ -52,3 +52,11 @@ Eye height on floor *n* ≥ 4 is about 19.2 + 3.8 × (n − 4) + 1.45 m. Replace
 
 To use real photographs for the views instead: save a 2:1 360° photo for each floor as `public/img/views/floor-N.jpg`
 (centre of the image looking along the plan's +x direction, i.e. to the right of the brochure plan with the road at the bottom).
+
+## Terrace and balcony labels
+
+`outdoor_labels.py` lists every terrace and balcony printed on the brochure plans (3rd, 4th, 12th and 17th floors) with
+its size exactly as printed, at the brochure position converted to plan feet → `public/data/outdoor.json`.
+`blender/render_floor.py` projects them into the furnished floor images; re-project without re-rendering with
+`PROJECT_ONLY=1 …/python tools/blender/render_floor.py <plan> work/blender/out/<plan>-wide.png 2400 1350 64 wide`
+(and `1200 1800 64 tall`), then `python3 tools/blender/publish.py floors`.

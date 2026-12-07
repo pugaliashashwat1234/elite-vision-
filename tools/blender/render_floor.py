@@ -95,7 +95,22 @@ cam.shift_y = dv * H / W
 bpy.context.view_layer.update()
 
 sc.render.filepath = os.path.abspath(out)
-bpy.ops.render.render(write_still=True)
+PROJECT_ONLY = bool(os.environ.get('PROJECT_ONLY'))  # only re-compute label positions, keep the existing image
+if not PROJECT_ONLY:
+    bpy.ops.render.render(write_still=True)
+
+# terrace / balcony labels (public/data/outdoor.json, plan feet) in image pixels
+od_path = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'data', 'outdoor.json')
+outdoor = []
+if os.path.exists(od_path):
+    for l in json.load(open(od_path)).get(plan, []):
+        x, y = F.p(l['x'], l['y'])
+        u = world_to_camera_view(sc, co, Vector((x, y, 0.05)))
+        outdoor.append([round(u.x * W, 1), round((1 - u.y) * H, 1)])
+json.dump(outdoor, open(os.path.splitext(out)[0] + '.outdoor.json', 'w'))
+if PROJECT_ONLY:
+    print('done', out, 'labels', len(outdoor))
+    sys.exit(0)
 
 # office outlines in image pixels (0,0 = top-left)
 res = {'plan': plan, 'width': W, 'height': H, 'offices': {}}

@@ -1009,3 +1009,33 @@ body.tour-open { overflow: hidden; }
   .tour-floors, .tour-shots, .tour-note { display: none; }
   .tour-label { bottom: 14px; }
 }
+
+/* =====================  TERRACE / BALCONY TAGS (sizes as printed in the brochure)  ===================== */
+.od-layer { position: absolute; inset: 0; pointer-events: none; }
+.od-label { position: absolute; z-index: 1; transform: translate(-6px, -50%) scale(calc(1 / var(--pz-s, 1))); transform-origin: 6px 50%;
+  display: flex; align-items: center; gap: 5px; pointer-events: auto; cursor: default; }
+.od-label.od-flip { flex-direction: row-reverse; transform: translate(calc(-100% + 6px), -50%) scale(calc(1 / var(--pz-s, 1))); transform-origin: calc(100% - 6px) 50%; }
+.od-label i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #9bd08f; box-shadow: 0 0 0 2px rgba(10,14,22,.7), 0 0 10px rgba(155,208,143,.8); }
+.od-label span { display: flex; flex-direction: column; padding: 3px 8px 4px; border-radius: 8px; white-space: nowrap;
+  font: 500 10.5px/1.25 var(--body); color: #eef6ea; background: rgba(22,44,26,.78); border: 1px solid rgba(155,208,143,.5);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.od-label b { font-weight: 600; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: #b9e3ae; }
+.od-label.od-mini span { display: none; }
+.od-label.od-mini { cursor: pointer; }
+.od-label.od-mini i { width: 11px; height: 11px; }
+.od-label.od-open { z-index: 5; }
+.od-label.od-open span { display: flex; }
+@media (max-width: 899px), (orientation: portrait) {
+  .od-label span { font-size: 9.5px; padding: 2px 6px 3px; }
+  .od-label b { font-size: 8px; }
+}
+.fl-outdoor { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }
+.fl-outdoor li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; color: var(--muted); }
+.fl-outdoor li:nth-child(odd) { background: rgba(255,255,255,.03); }
+.fl-outdoor i { width: 8px; height: 8px; border-radius: 50%; background: #9bd08f; }
+.fl-outdoor b { font-weight: 500; color: #eef6ea; }
+
+.od-label.od-hide:not(.od-open) { visibility: hidden; }
+@media (max-width: 899px), (orientation: portrait) {
+  .fl-outdoor { display: none; }
+}

@@ -29,6 +29,11 @@ def floors():
             j = json.load(open(os.path.join(OUT, f'{p}-{orient}.json')))
             entry[orient] = {'w': j['width'], 'h': j['height'],
                              'slots': {slot_of[k]: v for k, v in j['offices'].items()}}
+            od = os.path.join(OUT, f'{p}-{orient}.outdoor.json')
+            labels = json.load(open(os.path.join(ROOT, 'public', 'data', 'outdoor.json'))).get(p, [])
+            if os.path.exists(od) and labels:
+                pts = json.load(open(od))
+                entry[orient]['outdoor'] = [{'kind': l['kind'], 'size': l['size'], 'x': pt[0], 'y': pt[1]} for l, pt in zip(labels, pts)]
         if len(entry) == 2:
             res['plans'][p] = entry
     json.dump(res, open(os.path.join(ROOT, 'public', 'data', 'floor-renders.json'), 'w'), separators=(',', ':'))

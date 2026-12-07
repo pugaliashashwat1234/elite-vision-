@@ -9,7 +9,7 @@ export interface PanZoom {
   moved(): boolean;
 }
 
-export function panZoom(view: HTMLElement, content: HTMLElement): PanZoom {
+export function panZoom(view: HTMLElement, content: HTMLElement, onChange?: (scale: number) => void): PanZoom {
   let s = 1, tx = 0, ty = 0;
   const MIN = 1, MAX = 4;
   const pts = new Map<number, { x: number; y: number }>();
@@ -32,6 +32,7 @@ export function panZoom(view: HTMLElement, content: HTMLElement): PanZoom {
     content.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
     content.style.setProperty("--pz-s", String(s));
     view.classList.toggle('zoomed', s > 1.01);
+    onChange?.(s);
   }
   function zoomAt(f: number, x: number, y: number, animate = false) {
     const ns = Math.min(MAX, Math.max(MIN, s * f));

@@ -7,7 +7,7 @@ import { icon, reducedMotion, toast } from '../ui';
 import { frame, planSvgInner } from './plan-svg';
 import { detailsHtml, fillTour, shareOffice } from './details';
 import { panZoom, PanZoom } from './panzoom';
-import { furnishedLayer, FloorRenders, loadRenders, Orient } from './furnished';
+import { declutter, furnishedLayer, FloorRenders, loadRenders, Orient, OutdoorLabel, outdoorTags } from './furnished';
 
 export interface FloorView {
   el: HTMLElement;
@@ -93,7 +93,16 @@ export function createFloorView(o: Opts): FloorView {
   const extra = el.querySelector<HTMLDivElement>('.fl-extra')!;
   const tip = el.querySelector<HTMLDivElement>('.fl-tip')!;
   const sel = el.querySelector<HTMLDivElement>('.fl-select')!;
-  const pz: PanZoom = panZoom(canvas, pzEl);
+  let dcTimer = 0;
+  const scheduleDeclutter = () => { clearTimeout(dcTimer); dcTimer = window.setTimeout(() => declutter(layer), 90); };
+  const pz: PanZoom = panZoom(canvas, pzEl, scheduleDeclutter);
+  // terraces and balconies as printed in the brochure (plan feet), per plan type
+  let outdoor: Record<string, OutdoorLabel[]> = {};
+  fetch('/data/outdoor.json').then((r) => (r.ok ? r.json() : {})).then((d) => {
+    outdoor = d;
+    if (floor >= 0 && byFloor.get(floor)) renderPanel(byFloor.get(floor)!);
+    if (floor >= 0 && !el.hidden && !(floor in PODIUM_IMG) && (outdoor[planName(floor) ?? ''] ?? []).length) swapLayer(false);
+  }).catch(() => 0);
 
   floorsEl.innerHTML = o.floors
     .map((f) => `<button class="fl-fbtn" role="option" data-floor="${f.floor}" aria-label="${f.name}">${f.label}</button>`)
@@ -134,6 +143,7 @@ export function createFloorView(o: Opts): FloorView {
     pzEl.style.left = `${(w - cw) / 2}px`;
     pzEl.style.top = `${(h - ch) / 2}px`;
     pz.reset(false);
+    scheduleDeclutter();
   }
 
   function renderLayer(f: number) {
@@ -145,7 +155,9 @@ export function createFloorView(o: Opts): FloorView {
       const or = orient();
       layerOrient = or;
       div.classList.add('fl-furnished');
-      div.innerHTML = furnishedLayer(fs.name, or, fs.set[or], o.offices.filter((x) => x.floor === f), floorName(f));
+      const v = fs.set[or];
+      div.innerHTML = furnishedLayer(fs.name, or, v, o.offices.filter((x) => x.floor === f), floorName(f))
+        + outdoorTags((v.outdoor ?? []).map((l) => ({ ...l, px: (l.x / v.w) * 100, py: (l.y / v.h) * 100 })));
     } else if (f in PODIUM_IMG) {
       const n = PODIUM_IMG[f];
       div.innerHTML = `
@@ -157,7 +169,8 @@ export function createFloorView(o: Opts): FloorView {
       const plan = o.plans.byFloor.get(f)!;
       const offs = o.offices.filter((x) => x.floor === f);
       div.innerHTML = `<svg class="fl-svg" viewBox="${fr.x} ${fr.y} ${fr.w} ${fr.h}" preserveAspectRatio="xMidYMid meet"
-        role="group" aria-label="${floorName(f)} plan">${planSvgInner(o.plans, plan, offs)}</svg>`;
+        role="group" aria-label="${floorName(f)} plan">${planSvgInner(o.plans, plan, offs)}</svg>`
+        + outdoorTags((outdoor[planName(f) ?? ''] ?? []).map((l) => ({ ...l, px: ((l.x - fr.x) / fr.w) * 100, py: ((l.y - fr.y) / fr.h) * 100 })));
     }
     return div;
   }
@@ -199,16 +212,23 @@ export function createFloorView(o: Opts): FloorView {
         ${f.floor in PODIUM_IMG ? `<p class="fl-desc">${PODIUM_TEXT[f.floor]}</p>` : ''}
         <p class="fl-mini-h">Showrooms · approx. sizes from the plan</p>
         <ul class="fl-shops">${rows}</ul>
-        <a class="btn-gold fl-shop-cta" target="_blank" rel="noopener" href="${waLink(showroomEnquiry(f.floor))}">${icon.whatsapp}<span>Showroom enquiry</span></a>`;
+        <a class="btn-gold fl-shop-cta" target="_blank" rel="noopener" href="${waLink(showroomEnquiry(f.floor))}">${icon.whatsapp}<span>Showroom enquiry</span></a>${outdoorList(f.floor)}`;
     } else {
       const rows = [...f.offices].sort((a, b) => Number(a.id) - Number(b.id))
         .map((x) => `<li><button class="fl-orow st-${x.status}" data-id="${x.id}"><b>${x.id}</b><span>${fmt(x.sqft)} sq ft</span><span class="d">${x.dims}</span><i title="${STATUS_LABEL[x.status]}"></i></button></li>`)
         .join('');
       extra.innerHTML = `<p class="fl-hint">${matchMedia('(hover: hover)').matches ? 'Hover an office to see its size. Click to select it.' : 'Tap an office to select it. Pinch or double-tap to zoom.'}</p>
-        <p class="fl-mini-h">Offices on this floor · approx. sizes</p><ul class="fl-olist">${rows}</ul>`;
+        <p class="fl-mini-h">Offices on this floor · approx. sizes</p><ul class="fl-olist">${rows}</ul>${outdoorList(f.floor)}`;
     }
     el.classList.toggle('is-podium', f.floor in PODIUM_IMG);
     el.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  }
+
+  function outdoorList(f: number) {
+    const list = outdoor[planName(f) ?? ''] ?? [];
+    if (!list.length) return '';
+    return `<p class="fl-mini-h">Terraces &amp; balconies · sizes from the brochure</p>
+      <ul class="fl-outdoor">${list.map((l) => `<li><i></i><span>${l.kind}</span><b>${l.size}</b></li>`).join('')}</ul>`;
   }
 
   /** Re-draw the current floor (view mode or orientation changed). */
@@ -317,6 +337,7 @@ export function createFloorView(o: Opts): FloorView {
             { duration: 520, delay: 80, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
         }
       } else if (from === 'tower' && !reducedMotion()) {
+        setTimeout(() => declutter(layer), 1900); // re-check once the opening animation has settled
         if (layerOrient) {
           // the floor slab slides out of the tower and tilts open into the furnished view
           next.animate([
@@ -376,6 +397,8 @@ export function createFloorView(o: Opts): FloorView {
 
   canvas.addEventListener('click', (e) => {
     const t = e.target as Element;
+    const tag = t.closest<HTMLElement>('.od-label');
+    if (tag) { tag.classList.toggle('od-open'); return; }
     const g = t.closest<SVGGElement>('.pl-office');
     if (g) {
       const off = o.offices.find((x) => x.id === g.dataset.office)!;
