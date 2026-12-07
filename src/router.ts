@@ -31,7 +31,14 @@ export function go(r: Route) {
 }
 
 export function onRoute(cb: (r: Route) => void) {
-  const fire = () => cb(parse(location.hash));
+  // a single back/forward step fires both popstate and hashchange: handle it once
+  let last = '', at = 0;
+  const fire = () => {
+    const h = location.hash, now = performance.now();
+    if (h === last && now - at < 150) return;
+    last = h; at = now;
+    cb(parse(h));
+  };
   window.addEventListener('popstate', fire);
   window.addEventListener('hashchange', fire);
   window.addEventListener('routechange', fire);

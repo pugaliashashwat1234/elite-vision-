@@ -31,8 +31,8 @@ async function boot() {
   const floorView = createFloorView({
     ...data,
     onTower: () => go({ view: 'tower' }),
-    onExplore: (o) => go({ view: 'office', id: o.id, mode: '3d' }),
-    onTour: (o, i) => { tourShot = i; go({ view: 'office', id: o.id, mode: 'tour' }); },
+    onExplore: (o) => { pushedFrom = o.id; go({ view: 'office', id: o.id, mode: '3d' }); },
+    onTour: (o, i) => { tourShot = i; pushedFrom = o.id; go({ view: 'office', id: o.id, mode: 'tour' }); },
     onState: (floor, id) => {
       if (current.view === 'office' && current.mode !== 'details') return; // the 3D view / walk-through owns the URL
       const h = id ? href({ view: 'office', id, mode: 'details' }) : href({ view: 'floor', floor });
@@ -42,11 +42,22 @@ async function boot() {
     },
   });
   views.appendChild(floorView.el);
-  const view3d = createView3D((o) => go({ view: 'office', id: o.id, mode: 'details' }));
+  const view3d = createView3D((o) => backToDetails(o.id));
 
   let current: Route = { view: 'tower' };
   let tourShot = 0;
   let tourOpen = false;
+  let pushedFrom: string | null = null; // office whose details page sits right behind the 3D view / walk-through
+
+  /** Leaving the 3D view or walk-through: step back in history when we came from the details page,
+   *  so the phone's back button never bounces between the two. */
+  function backToDetails(id: string) {
+    if (pushedFrom === id && current.view === 'office' && current.id === id) { pushedFrom = null; history.back(); return; }
+    pushedFrom = null;
+    const r: Route = { view: 'office', id, mode: 'details' };
+    history.replaceState(null, '', href(r));
+    show(r);
+  }
 
   async function openTourFor(id: string) {
     const off = data.offices.find((x) => x.id === id)!;
@@ -57,13 +68,13 @@ async function boot() {
     tourOpen = true;
     document.title = `Inside office ${off.id} · Elite The Vision`;
     openTour(I, off, data.offices, tourShot,
-      (o) => { tourOpen = false; history.replaceState(null, '', href({ view: 'office', id: o.id, mode: 'details' })); show({ view: 'office', id: o.id, mode: 'details' }); },
+      (o) => { tourOpen = false; backToDetails(o.id); },
       (o) => { history.replaceState(null, '', href({ view: 'office', id: o.id, mode: 'tour' })); current = { view: 'office', id: o.id, mode: 'tour' }; });
     tourShot = 0;
   }
 
   async function openFloor(floor: number) {
-    await tower.zoomInto(floor);
+    try { await tower.zoomInto(floor); } catch { /* interrupted: open the floor anyway */ }
     go({ view: 'floor', floor });
   }
 
@@ -74,6 +85,7 @@ async function boot() {
       else fe.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' }).finished.then(() => { fe.hidden = true; });
     }
     tower.el.hidden = false;
+    tower.reset();            // always the whole building, however we got back here
     tower.layout();
     if (animate) tower.reveal();
     document.title = TITLE;
@@ -97,8 +109,12 @@ async function boot() {
     }
     const fromTower = !tower.el.hidden;
     tower.el.hidden = true;
+    tower.reset();              // never leave the tower zoomed behind the floor view
     floorView.el.getAnimations().forEach((a) => a.cancel());
-    floorView.show(floor, officeId, fromTower ? 'tower' : 'floor');
+    // coming back from the 3D view or walk-through: keep the details compact so the floor stays usable
+    const returning = prev.view === 'office' && prev.mode !== 'details';
+    floorView.show(floor, officeId, fromTower ? 'tower' : 'floor', !returning);
+    if (!(r.view === 'office' && r.mode !== 'details') && pushedFrom && !(r.view === 'office' && r.id === pushedFrom)) pushedFrom = null;
     if (r.view === 'office' && r.mode === '3d') {
       const off = data.offices.find((x) => x.id === r.id)!;
       document.title = `Office ${off.id} in 3D · Elite The Vision`;
@@ -108,6 +124,8 @@ async function boot() {
   }
 
   onRoute(show);
+  // restored from the browser's back-forward cache: make sure the tower isn't left zoomed
+  window.addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted && !tower.el.hidden) { tower.reset(); tower.layout(); } });
   show(parse(location.hash));
   document.documentElement.classList.add('ready');
 }

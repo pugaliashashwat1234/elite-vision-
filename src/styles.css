@@ -520,7 +520,7 @@ svg { display: block; }
   transition: opacity .45s var(--ease), transform .45s var(--ease);
 }
 .fl-select.show { opacity: 1; transform: none; pointer-events: auto; }
-.sel-x { position: absolute; right: 12px; top: 10px; width: 32px; height: 32px; border-radius: 50%; font-size: 22px; color: var(--muted); }
+.sel-x { position: absolute; z-index: 5; right: 12px; top: 10px; width: 32px; height: 32px; border-radius: 50%; font-size: 22px; color: var(--muted); }
 .sel-x:hover { color: #fff; background: rgba(255,255,255,.08); }
 .sel-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-right: 26px; }
 .sel-num { font-size: 30px; }

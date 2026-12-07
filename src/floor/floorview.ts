@@ -11,7 +11,7 @@ import { furnishedLayer, FloorRenders, loadRenders, Orient } from './furnished';
 
 export interface FloorView {
   el: HTMLElement;
-  show(floor: number, officeId?: string | null, from?: 'tower' | 'floor'): void;
+  show(floor: number, officeId?: string | null, from?: 'tower' | 'floor', expand?: boolean): void;
   current(): number;
 }
 
@@ -293,7 +293,7 @@ export function createFloorView(o: Opts): FloorView {
   }
 
   // ---------- show a floor ----------
-  function show(f: number, officeId: string | null = null, from: 'tower' | 'floor' = 'floor') {
+  function show(f: number, officeId: string | null = null, from: 'tower' | 'floor' = 'floor', expand = true) {
     const summary = byFloor.get(f);
     if (!summary) return;
     const dir = f > floor ? 1 : -1;
@@ -332,9 +332,10 @@ export function createFloorView(o: Opts): FloorView {
       }
     }
     const target = officeId ? o.offices.find((x) => x.id === officeId && x.floor === f) ?? null
+      : from === 'tower' ? null          // a floor opened from the tower starts with nothing selected
       : changed ? slotMatch(prevSel, f) : selected;
     if (f in PODIUM_IMG) { sel.classList.remove('show'); selected = null; o.onState(f, null); }
-    else select(target, { focus: !!officeId, expand: !!officeId && mobile() });
+    else select(target, { focus: !!officeId, expand: expand && !!officeId && mobile() });
   }
 
   // ---------- events ----------

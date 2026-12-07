@@ -11,6 +11,7 @@ export interface TowerView {
   layout(): void;
   zoomInto(floor: number): Promise<void>;
   reveal(): void;
+  reset(): void;
 }
 
 function rangeText(f: FloorSummary) {
@@ -296,13 +297,16 @@ export function createTower(floors: FloorSummary[], onOpen: (floor: number) => v
   });
 
   // ---- cinematic transitions ----
+  let zoomingTo: number | null = null;
   async function zoomInto(floor: number) {
+    if (zoomingTo !== null) return; // a second tap while the camera is moving does nothing
+    zoomingTo = floor;
     // Keep the chosen floor glowing while the camera moves in on it.
     if (active !== floor) setActive(floor);
     clearTimeout(hideTimer);
     el.classList.add('zooming');
     const g = bandEls.get(floor);
-    if (!g || reducedMotion()) return;
+    if (!g || reducedMotion()) { zoomingTo = null; return; }
     const r = g.querySelector('.band-fill')!.getBoundingClientRect();
     const s = stage.getBoundingClientRect();
     const ox = r.left + r.width / 2 - s.left;
@@ -316,13 +320,24 @@ export function createTower(floors: FloorSummary[], onOpen: (floor: number) => v
        { transform: `translate(${dx}px, ${dy}px) scale(2.6)`, filter: 'brightness(.55)' }],
       { duration: 650, easing: 'cubic-bezier(.55,0,.35,1)', fill: 'forwards' },
     );
-    await anim.finished;
+    try { await anim.finished; } finally { zoomingTo = null; }
+  }
+
+  /** Back to the whole building: drop any zoom left over from opening a floor. */
+  function reset() {
+    zoomingTo = null;
+    const anims = new Set([...stage.getAnimations(), ...document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.target === stage)]);
+    anims.forEach((a) => a.cancel());
+    stage.style.transform = '';
+    stage.style.transformOrigin = '';
+    stage.style.opacity = '';
+    stage.style.filter = '';
+    el.classList.remove('zooming');
+    setActive(null);
   }
 
   function reveal() {
-    stage.getAnimations().forEach((a) => a.cancel());
-    el.classList.remove('zooming');
-    setActive(null);
+    reset();
     if (reducedMotion()) return;
     stage.animate([{ transform: 'scale(1.06)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }], {
       duration: 700,
@@ -332,5 +347,5 @@ export function createTower(floors: FloorSummary[], onOpen: (floor: number) => v
 
   if (reducedMotion()) kb.classList.add('still');
   window.addEventListener('resize', layout);
-  return { el, layout, zoomInto, reveal };
+  return { el, layout, zoomInto, reveal, reset };
 }
