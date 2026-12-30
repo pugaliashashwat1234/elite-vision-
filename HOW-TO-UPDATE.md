@@ -3,23 +3,20 @@
 The website can read availability **live from a Google Sheet**. You change a cell, and within about a minute
 the office changes colour on the website for everyone (an open page updates by itself).
 
-## One-time setup (5 minutes)
+## The sheet
 
-1. Open **Google Drive** → **New → File upload** → choose `sheet/Elite-The-Vision-Availability.xlsx`.
-2. Open the uploaded file and click **File → Save as Google Sheets**. Work in this new Google Sheet from now on.
-3. Click **Share** (top right) → under *General access* choose **Anyone with the link** → role **Viewer** → **Copy link**.
-4. Send that link to your developer, *or* put it in yourself: on GitHub open `sheet.config.js`, click the ✏️ pencil,
-   paste the link between the quotes after `sheetUrl:`, and click **Commit changes**.
-   The site redeploys in about a minute and shows a green **Live availability** dot on each floor.
+**[Elite The Vision – Availability](https://docs.google.com/spreadsheets/d/1c0r9eCPXtXHr4JVd4bWsyfUH1FQLB2CDVW7yuSksr9c/edit)**
+in the owner's Google Drive, already connected to the website (`sheet.config.js`).
 
 ## Every day
 
-* Go to the **Units** tab and pick **Available**, **On hold** or **Sold** in the *Status* column for that unit.
+* Find the unit and type **Available**, **On hold** or **Sold** in its *Status* column (column E).
 * *(Optional)* Type a price in the *Price* column exactly as buyers should see it, e.g. `₹ 68 Lakh`.
   Leave it empty to show **Price on request**.
-* The **Summary** tab counts available / on hold / sold offices and showrooms for you.
+* The summary on the right (columns H–J) counts available / on hold / sold offices and showrooms.
 
 On the website: Available = gold outline, On hold = amber, Sold = muted red (still viewable).
+The change shows within about a minute; an open page updates by itself.
 
 ## Please
 
