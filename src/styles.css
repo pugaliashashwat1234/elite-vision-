@@ -1039,3 +1039,10 @@ body.tour-open { overflow: hidden; }
 @media (max-width: 899px), (orientation: portrait) {
   .fl-outdoor { display: none; }
 }
+
+/* live availability badge (Google Sheet connected) */
+.fl-live { margin: -2px 0 0; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.fl-live i { width: 7px; height: 7px; border-radius: 50%; background: #5fd38a; box-shadow: 0 0 0 0 rgba(95,211,138,.6); animation: live-pulse 2s infinite; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(95,211,138,.55); } 70% { box-shadow: 0 0 0 7px rgba(95,211,138,0); } 100% { box-shadow: 0 0 0 0 rgba(95,211,138,0); } }
+@media (prefers-reduced-motion: reduce) { .fl-live i { animation: none; } }
+@media (max-width: 899px), (orientation: portrait) { .fl-live { font-size: 10px; } }

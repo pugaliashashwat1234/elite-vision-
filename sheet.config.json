@@ -1,0 +1,4 @@
+{
+  "_help": "Paste the link of the Google Sheet that tracks availability (Share > Anyone with the link > Viewer). Leave empty to use public/data/offices.json instead. See HOW-TO-UPDATE.md.",
+  "sheetUrl": ""
+}

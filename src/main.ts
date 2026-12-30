@@ -5,7 +5,7 @@ import '@fontsource/manrope/500.css';
 import '@fontsource/manrope/600.css';
 import './styles.css';
 
-import { loadData, floorName } from './data';
+import { loadData, floorName, startLiveSync } from './data';
 import { createTower, TowerView } from './tower/tower';
 import { createFloorView } from './floor/floorview';
 import { createView3D } from './office3d/view3d';
@@ -122,6 +122,9 @@ async function boot() {
     }
     if (r.view === 'office' && r.mode === 'tour' && !(tourOpen && prev.view === 'office' && prev.mode === 'tour' && prev.id === r.id)) void openTourFor(r.id);
   }
+
+  // live availability from the Google Sheet: refresh what's on screen when it changes
+  startLiveSync(() => { tower.refresh(); floorView.refresh(); toast('Availability updated'); });
 
   onRoute(show);
   // restored from the browser's back-forward cache: make sure the tower isn't left zoomed

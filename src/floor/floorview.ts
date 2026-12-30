@@ -1,7 +1,7 @@
 // Level 2: the floor plan. Offices are coloured by status; tap one to select it.
 
 import {
-  FloorSummary, Office, PlanSet, Showroom, STATUS_LABEL, floorName, fmt, officeEnquiry, showroomEnquiry, sqm, waLink,
+  FloorSummary, Office, PlanSet, Showroom, STATUS_LABEL, floorName, fmt, live, officeEnquiry, showroomEnquiry, sqm, waLink,
 } from '../data';
 import { icon, reducedMotion, toast } from '../ui';
 import { frame, planSvgInner } from './plan-svg';
@@ -13,6 +13,7 @@ export interface FloorView {
   el: HTMLElement;
   show(floor: number, officeId?: string | null, from?: 'tower' | 'floor', expand?: boolean): void;
   current(): number;
+  refresh(): void;
 }
 
 interface Opts {
@@ -64,6 +65,7 @@ export function createFloorView(o: Opts): FloorView {
         <button class="fl-step" data-step="-1" aria-label="Floor below">${icon.down}</button>
       </div>
       <ul class="fl-legend" aria-label="Legend"></ul>
+      <p class="fl-live" hidden></p>
       <div class="fl-floors" role="listbox" aria-label="Floors"></div>
       <div class="fl-extra"></div>
     </aside>
@@ -192,6 +194,9 @@ export function createFloorView(o: Opts): FloorView {
     legend.innerHTML = (['available', 'hold', 'booked'] as const)
       .map((s) => `<li class="lg-${s}"><i></i>${STATUS_LABEL[s]}<b>${c[s]}</b></li>`)
       .join('');
+    const lv = el.querySelector<HTMLElement>('.fl-live')!;
+    lv.hidden = live.source !== 'sheet';
+    if (live.updatedAt) lv.innerHTML = `<i></i>Live availability · updated ${live.updatedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
     floorsEl.querySelectorAll<HTMLElement>('.fl-fbtn').forEach((b) => {
       const on = Number(b.dataset.floor) === f.floor;
       b.classList.toggle('on', on);
@@ -448,5 +453,21 @@ export function createFloorView(o: Opts): FloorView {
       swapLayer();
     }));
 
-  return { el, show, current: () => floor };
+  /** Availability changed (live sheet): redraw the panel, the floor and the open office card. */
+  function refresh() {
+    if (floor < 0) return;
+    const f = byFloor.get(floor);
+    if (!f) return;
+    renderPanel(f);
+    if (!el.hidden && !(floor in PODIUM_IMG)) swapLayer(false);
+    else if (!el.hidden) { const next = renderLayer(floor); layer?.replaceWith(next); layer = next; }
+    if (selected && sel.classList.contains('dt')) {
+      const keep = sel.classList.contains('expanded');
+      sel.innerHTML = detailsHtml(selected);
+      sel.classList.toggle('expanded', keep);
+      void fillTour(sel, selected);
+    }
+  }
+
+  return { el, show, current: () => floor, refresh };
 }

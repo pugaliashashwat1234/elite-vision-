@@ -146,6 +146,9 @@ export async function loadData() {
     });
   }
   cache = { offices, showrooms, floors, plans };
+  // the Google Sheet wins over offices.json when it is connected (falls back silently if not)
+  const d = await fetchLive(2500);
+  if (d) applyLive(cache, d);
   return cache;
 }
 
@@ -162,7 +165,60 @@ export function showroomEnquiry(floor: number, id?: string) {
   return `Hi, I'm interested in ${where} at Elite The Vision. Please share details.`;
 }
 
-export const STATUS_LABEL: Record<Status, string> = { available: 'Available', hold: 'On hold', booked: 'Booked' };
+export const STATUS_LABEL: Record<Status, string> = { available: 'Available', hold: 'On hold', booked: 'Sold' };
+
+// ---------------- live availability from the Google Sheet (via /api/status) ----------------
+export interface LiveUnit { status: Status; price: string | null }
+export interface LiveData { configured: boolean; updatedAt?: string; offices?: Record<string, LiveUnit>; showrooms?: Record<string, LiveUnit>; error?: string }
+export const live = { source: 'file' as 'file' | 'sheet', updatedAt: null as Date | null };
+
+async function fetchLive(timeoutMs: number): Promise<LiveData | null> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch('/api/status', { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) return null;
+    const d = (await r.json()) as LiveData;
+    return d && d.configured && !d.error ? d : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Copy sheet statuses/prices onto the loaded units; returns true if anything changed. */
+function applyLive(c: NonNullable<typeof cache>, d: LiveData) {
+  let changed = false;
+  const put = (u: { status: Status; price?: string | null }, l?: LiveUnit) => {
+    if (!l) return;
+    if (u.status !== l.status) { u.status = l.status; changed = true; }
+    if ('price' in u && l.price !== undefined && (u.price ?? null) !== (l.price ?? null)) { u.price = l.price; changed = true; }
+  };
+  for (const o of c.offices) put(o, d.offices?.[o.id]);
+  for (const s of c.showrooms) put(s, d.showrooms?.[s.id]);
+  for (const f of c.floors) {
+    f.available = f.offices.filter((x) => x.status === 'available').length;
+    f.showroomsAvailable = f.showrooms.filter((x) => x.status === 'available').length;
+  }
+  live.source = 'sheet';
+  live.updatedAt = new Date();
+  return changed;
+}
+
+/** Re-read the sheet every minute while the page is visible (and when it comes back into view). */
+export function startLiveSync(onChange: () => void) {
+  let busy = false;
+  const tick = async () => {
+    if (busy || document.hidden || !cache) return;
+    busy = true;
+    const d = await fetchLive(8000);
+    busy = false;
+    if (d && applyLive(cache, d)) onChange();
+  };
+  setInterval(tick, 60_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void tick(); });
+}
 
 export const GENERAL_ENQUIRY =
   "Hi, I'm interested in Elite The Vision, Jagatpur. Please share details.";

@@ -1,32 +1,35 @@
 # How to mark offices as sold or on hold
 
-Everything about availability lives in one file: **`public/data/offices.json`**.
-Each office sits on its own line, like this:
+The website can read availability **live from a Google Sheet**. You change a cell, and within about a minute
+the office changes colour on the website for everyone (an open page updates by itself).
 
-```
-{"id": "905", "floor": 9, "slot": 5, "status": "available", "price": null, ... "polygon": [[...]]},
-```
+## One-time setup (5 minutes)
 
-(The lines are long because they also hold the office outline for the floor plan. You only ever touch the start.)
+1. Open **Google Drive** → **New → File upload** → choose `sheet/Elite-The-Vision-Availability.xlsx`.
+2. Open the uploaded file and click **File → Save as Google Sheets**. Work in this new Google Sheet from now on.
+3. Click **Share** (top right) → under *General access* choose **Anyone with the link** → role **Viewer** → **Copy link**.
+4. Send that link to your developer, *or* put it in yourself: on GitHub open `sheet.config.json`, click the ✏️ pencil,
+   paste the link between the quotes after `"sheetUrl":`, and click **Commit changes**.
+   The site redeploys in about a minute and shows a green **Live availability** dot on each floor.
 
-## To change an office
+## Every day
 
-1. Open `public/data/offices.json` (on GitHub: open the file and click the ✏️ pencil icon).
-2. Press **Ctrl+F** (Cmd+F on Mac) and search for the office number in quotes, for example `"id": "905"`.
-3. On that line, change the word after `"status":` to one of these:
-   * `"available"` – shown with a gold outline
-   * `"hold"` – shown in amber (On hold)
-   * `"booked"` – shown in muted red (still viewable)
-4. *(Optional)* To show a price, replace `null` after `"price":` with text in quotes,
-   e.g. `"price": "₹ 85 Lakh"`. Leave it as `null` to show **Price on request**.
-5. Save (on GitHub: click **Commit changes**). The live site updates by itself within a minute or two.
+* Go to the **Units** tab and pick **Available**, **On hold** or **Sold** in the *Status* column for that unit.
+* *(Optional)* Type a price in the *Price* column exactly as buyers should see it, e.g. `₹ 68 Lakh`.
+  Leave it empty to show **Price on request**.
+* The **Summary** tab counts available / on hold / sold offices and showrooms for you.
 
-## Showrooms
+On the website: Available = gold outline, On hold = amber, Sold = muted red (still viewable).
 
-They are at the bottom of the same file, under `"showrooms"`, and work the same way. Ground-floor showrooms are `01`–`06`.
+## Please
 
-## Please don't
+* Don't rename the columns, delete the header row, or change the unit numbers.
+* Keep buyer names, phone numbers and private notes in a **different** file: anyone with the link can open this sheet.
+* Showrooms 301–306 and offices 301–310 share numbers on the 3rd floor; the *Type* column keeps them apart.
+* Words the site understands in *Status*: Available / Unsold, On hold / Reserved, Sold / Booked.
 
-* Change anything other than `status` and `price`. The other values come from the brochure plans.
-* Delete the quotes `" "` or the commas `,` at the ends of the lines. If the site stops loading after an edit,
-  a missing comma or quote is almost always the reason: undo the last change.
+## If the sheet is not connected
+
+The site falls back to **`public/data/offices.json`**: on GitHub open it, click ✏️, search for the office
+(e.g. `"id": "905"`), change `"status":` to `"available"`, `"hold"` or `"booked"` (shown as Sold), and commit.
+When a Google Sheet is connected, the sheet wins.

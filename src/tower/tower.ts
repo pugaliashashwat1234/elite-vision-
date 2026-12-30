@@ -12,6 +12,7 @@ export interface TowerView {
   zoomInto(floor: number): Promise<void>;
   reveal(): void;
   reset(): void;
+  refresh(): void;
 }
 
 function rangeText(f: FloorSummary) {
@@ -347,5 +348,14 @@ export function createTower(floors: FloorSummary[], onOpen: (floor: number) => v
 
   if (reducedMotion()) kb.classList.add('still');
   window.addEventListener('resize', layout);
-  return { el, layout, zoomInto, reveal, reset };
+  /** Availability changed (live sheet): update the counts shown on the tower. */
+  function refresh() {
+    for (const f of floors) {
+      const a = el.querySelector<HTMLElement>(`.tw-row[data-floor="${f.floor}"] .tw-avail`);
+      if (a) { a.title = availText(f); a.innerHTML = `<i></i>${f.offices.length ? f.available : f.showroomsAvailable}`; }
+    }
+    if (active !== null) { const f = byFloor.get(active); if (f) renderCard(f); }
+  }
+
+  return { el, layout, zoomInto, reveal, reset, refresh };
 }
