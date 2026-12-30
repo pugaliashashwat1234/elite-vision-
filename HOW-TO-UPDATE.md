@@ -8,8 +8,8 @@ the office changes colour on the website for everyone (an open page updates by i
 1. Open **Google Drive** → **New → File upload** → choose `sheet/Elite-The-Vision-Availability.xlsx`.
 2. Open the uploaded file and click **File → Save as Google Sheets**. Work in this new Google Sheet from now on.
 3. Click **Share** (top right) → under *General access* choose **Anyone with the link** → role **Viewer** → **Copy link**.
-4. Send that link to your developer, *or* put it in yourself: on GitHub open `sheet.config.json`, click the ✏️ pencil,
-   paste the link between the quotes after `"sheetUrl":`, and click **Commit changes**.
+4. Send that link to your developer, *or* put it in yourself: on GitHub open `sheet.config.js`, click the ✏️ pencil,
+   paste the link between the quotes after `sheetUrl:`, and click **Commit changes**.
    The site redeploys in about a minute and shows a green **Live availability** dot on each floor.
 
 ## Every day

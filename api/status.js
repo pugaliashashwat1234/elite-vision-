@@ -1,9 +1,7 @@
-// Live availability: reads the Google Sheet named in sheet.config.json (or the SHEET_URL
+// Live availability: reads the Google Sheet named in sheet.config.js (or the SHEET_URL
 // environment variable) and returns each unit's status and price as JSON for the website.
 // Cached at Vercel's edge for 15 s, so a change in the sheet shows on the site within about a minute.
-import { createRequire } from 'node:module';
-
-const config = createRequire(import.meta.url)('../sheet.config.json');
+import config from '../sheet.config.js';
 
 const STATUS_WORDS = {
   available: ['available', 'unsold', 'open', 'vacant', 'free', 'for sale', 'avl', 'yes'],
@@ -85,23 +83,21 @@ export function toUnits(rows) {
   return { offices, showrooms, skipped };
 }
 
-export default async function handler(req, res) {
-  const link = process.env.SHEET_URL || config.sheetUrl;
-  const url = csvUrl(link);
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (!url) {
-    res.setHeader('Cache-Control', 'public, s-maxage=60');
-    return res.status(200).send(JSON.stringify({ configured: false }));
-  }
+const json = (body, cache) => new Response(JSON.stringify(body), {
+  status: 200,
+  headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache },
+});
+
+export async function GET() {
+  const url = csvUrl(process.env.SHEET_URL || config?.sheetUrl);
+  if (!url) return json({ configured: false }, 'public, s-maxage=60');
   try {
     const r = await fetch(url, { headers: { 'User-Agent': 'elite-the-vision-status' }, redirect: 'follow' });
     const text = await r.text();
     if (!r.ok || /^\s*<!doctype html|<html/i.test(text)) throw new Error(`The sheet could not be read (HTTP ${r.status}). Is it shared as "Anyone with the link can view"?`);
     const units = toUnits(parseCsv(text));
-    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
-    return res.status(200).send(JSON.stringify({ configured: true, updatedAt: new Date().toISOString(), ...units }));
+    return json({ configured: true, updatedAt: new Date().toISOString(), ...units }, 'public, s-maxage=15, stale-while-revalidate=60');
   } catch (e) {
-    res.setHeader('Cache-Control', 'public, s-maxage=10');
-    return res.status(200).send(JSON.stringify({ configured: true, error: String(e.message || e) }));
+    return json({ configured: true, error: String(e?.message || e) }, 'public, s-maxage=10');
   }
 }

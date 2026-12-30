@@ -17,7 +17,7 @@ npm run build    # production files in dist/
 ## Update availability
 
 Live from a Google Sheet: upload `sheet/Elite-The-Vision-Availability.xlsx` to Google Sheets, share it
-(Anyone with the link → Viewer) and paste the link into `sheet.config.json`. `api/status.js` (a Vercel function)
+(Anyone with the link → Viewer) and paste the link into `sheet.config.js`. `api/status.js` (a Vercel function)
 reads it and the site re-checks every minute. Without a sheet the site uses `public/data/offices.json`.
 Step by step in **HOW-TO-UPDATE.md** (plain language, no coding).
 
@@ -42,7 +42,7 @@ Step by step in **HOW-TO-UPDATE.md** (plain language, no coding).
 | `src/extras/` | Gallery and Project panel |
 | `public/data/` | `offices.json` (status, sizes, outlines), `floorplans.json` (traced plans), `floor-renders.json` and `interiors.json` (Blender output) |
 | `public/img/floors`, `interiors`, `views` | Blender renders (see tools/README.md → Blender renders) |
-| `api/status.js`, `sheet.config.json`, `sheet/` | Live availability from the Google Sheet, and the sheet to upload |
+| `api/status.js`, `sheet.config.js`, `sheet/` | Live availability from the Google Sheet, and the sheet to upload |
 | `tools/` | Scripts that extracted and traced everything from the brochure (see tools/README.md) |
 
 All facts come from the brochure. Interiors are indicative; offices are handed over as per specifications.
